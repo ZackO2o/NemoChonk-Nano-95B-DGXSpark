@@ -2,6 +2,7 @@
 __pycache__/
 *.py[cod]
 *.log
+!benchmarks/results/*.log
 *.pids
 *.bak
 .DS_Store

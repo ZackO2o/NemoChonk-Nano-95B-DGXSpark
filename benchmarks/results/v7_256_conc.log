@@ -1,0 +1,7 @@
+  [256-tok B= 1] wall= 3.61s | gen= 256 (min=256) | agg= 70.94 tok/s | per_user=70.94 tok/s
+  [256-tok B= 2] wall= 4.81s | gen= 512 (min=256) | agg=106.53 tok/s | per_user=53.27 tok/s
+  [256-tok B= 4] wall= 7.09s | gen=1024 (min=256) | agg=144.35 tok/s | per_user=36.09 tok/s
+  [256-tok B= 8] wall=11.09s | gen=2048 (min=256) | agg=184.73 tok/s | per_user=23.09 tok/s
+  [256-tok B=16] wall=16.01s | gen=4096 (min=256) | agg=255.81 tok/s | per_user=15.99 tok/s
+  [256-tok B=24] wall=20.32s | gen=6144 (min=256) | agg=302.39 tok/s | per_user=12.60 tok/s
+  [256-tok B=32] wall=23.17s | gen=8192 (min=256) | agg=353.51 tok/s | per_user=11.05 tok/s
