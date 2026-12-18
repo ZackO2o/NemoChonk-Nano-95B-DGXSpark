@@ -1,0 +1,20 @@
+{
+  "binv": {
+    "exact": false,
+    "solo_chars": 1015,
+    "conc_chars": 950,
+    "match_chars": 414
+  },
+  "anti_livelock": {
+    "aborted": 20,
+    "recovery_ok": 16,
+    "recovery_tokens": 2048,
+    "wall_s": 9.57,
+    "agg_tps": 213.96
+  },
+  "gpu": {
+    "peak_temp_c": 58,
+    "peak_power_w": 54.1,
+    "peak_clock_mhz": 2392
+  }
+}

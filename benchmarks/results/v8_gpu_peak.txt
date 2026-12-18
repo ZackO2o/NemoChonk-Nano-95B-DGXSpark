@@ -1,0 +1,1 @@
+peak_temp=69C peak_power=61.9W peak_clock=2392MHz

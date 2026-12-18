@@ -1,0 +1,19 @@
+[Unit]
+Description=chonkengine-serve v8 (NemoChonk-Nano-95B-A7B Hyper-Blackwell, 1M ctx, 30L Vision)
+After=network-online.target gpu-clock-lock.service
+Wants=network-online.target gpu-clock-lock.service
+
+[Service]
+Type=forking
+PIDFile=/tmp/chonkengine-serve-8100.pid
+Environment="CHONK_BIN=/opt/chonkengine-dual-sparks/build/apps/chonkengine-serve"
+Environment="CHONK_MODEL_DIR=/opt/models/nemochonk-nano-95b-uncensored"
+ExecStart=/opt/chonkengine-dual-sparks/scripts/start_nemochonk_v8.sh start
+ExecStop=/opt/chonkengine-dual-sparks/scripts/start_nemochonk_v8.sh stop
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=180
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

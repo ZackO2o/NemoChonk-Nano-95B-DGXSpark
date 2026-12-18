@@ -1,0 +1,13 @@
+[Unit]
+Description=Cap GB10 GPU clock safely (300-2400 MHz, dynamic idle; single-node zero-throttle)
+After=nvidia-persistenced.service
+Wants=nvidia-persistenced.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/nvidia-smi -pm 1
+ExecStart=/usr/bin/nvidia-smi -lgc 300,2400
+
+[Install]
+WantedBy=multi-user.target

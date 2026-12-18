@@ -1,3 +1,47 @@
+diff --git a/apps/serve/main.cpp b/apps/serve/main.cpp
+index 4b7c911..e98f155 100644
+--- a/apps/serve/main.cpp
++++ b/apps/serve/main.cpp
+@@ -21,6 +21,8 @@
+ #include <stop_token>
+ #include <string>
+ #include <thread>
++#include <fcntl.h>
++#include <unistd.h>
+ 
+ namespace {
+ 
+@@ -53,7 +55,30 @@ std::jthread bound_rank_teardown() {
+ 
+ } // namespace
+ 
++struct CpuDmaLatencyGuard {
++    int fd = -1;
++    CpuDmaLatencyGuard() {
++        const char* env = std::getenv("CHONK_CPU_DMA_LATENCY_ZERO");
++        const bool en   = (env == nullptr || env[0] == '\0') ? true : (std::atoi(env) != 0);
++        if (!en) return;
++        fd = ::open("/dev/cpu_dma_latency", O_WRONLY);
++        if (fd >= 0) {
++            const std::int32_t zero = 0;
++            if (::write(fd, &zero, sizeof(zero)) == static_cast<ssize_t>(sizeof(zero))) {
++                spdlog::info("cpu_dma_latency pinned to 0 us (ARM P-core C-state wake jitter disabled)");
++            } else {
++                ::close(fd);
++                fd = -1;
++            }
++        }
++    }
++    ~CpuDmaLatencyGuard() {
++        if (fd >= 0) ::close(fd);
++    }
++};
++
+ int main(int argc, char** argv) {
++    CpuDmaLatencyGuard cpu_dma_guard;
+     chonkengine::serve::ServeOptions options;
+     try {
+         options = chonkengine::serve::parse_serve_options(argc, argv);
 diff --git a/src/engine/engine.cpp b/src/engine/engine.cpp
 index f1c3727..dfa6119 100644
 --- a/src/engine/engine.cpp
@@ -5811,5 +5855,254 @@ index 6debfa1..1904f96 100644
 -        return complete(count, FinishReason::None, ContinuationAction::ApplyTargetControl);
 -    }
      return complete(count, FinishReason::None);
+ }
+ 
+diff --git a/src/text/prompt_lookup.cpp b/src/text/prompt_lookup.cpp
+index 72264a3..ba25c70 100644
+--- a/src/text/prompt_lookup.cpp
++++ b/src/text/prompt_lookup.cpp
+@@ -2,8 +2,12 @@
+ #include "text/prompt_lookup.h"
+ 
+ #include <algorithm>
++#include <atomic>
+ #include <bit>
+ #include <cmath>
++#include <cstdlib>
++#include <cstring>
++#include <fstream>
+ #include <utility>
+ 
+ namespace chonkengine::text {
+@@ -44,6 +48,192 @@ std::array<std::uint32_t, 3> short_hashes(std::span<const TokenId> context) {
+     return suffix_hashes(pad + 8);
+ }
+ 
++// -----------------------------------------------------------------------------
++// Patch 33a: Cross-Request O(1) 0-ULP Speculative Memory (CHONK_SPEC_MEM=1).
++// 524,288 direct-mapped cache-line-friendly slots (~24 MiB RAM, < 1 us lookup).
++// -----------------------------------------------------------------------------
++constexpr std::size_t kSpecMemSlots = 1u << 19;  // 524,288 slots
++constexpr std::size_t kSpecMemMask  = kSpecMemSlots - 1u;
++constexpr std::uint32_t kSpecMemMagic = 0x53504D38u;  // "SPM8"
++
++struct alignas(8) SpecMemSlot {
++    std::uint64_t tag = 0;      // full 64-bit SplitMix64 key (0 = empty)
++    std::uint16_t hits = 0;     // confirmation count (saturates at 65535)
++    std::uint8_t len   = 0;     // valid continuation length [0..8]
++    std::uint8_t win   = 0;     // 0 = 8-gram, 1 = 4-gram
++    TokenId next[8]{};          // 32 bytes -> 48 bytes total per slot
++};
++
++inline std::uint64_t splitmix64(std::uint64_t x) noexcept {
++    x += 0x9e3779b97f4a7c15ULL;
++    x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
++    x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
++    return x ^ (x >> 31);
++}
++
++inline std::uint64_t spec_ngram_hash(const TokenId* p, std::size_t n, std::uint64_t salt) noexcept {
++    std::uint64_t h = salt ^ (static_cast<std::uint64_t>(n) * 0x9e3779b97f4a7c15ULL);
++    for (std::size_t i = 0; i < n; ++i) {
++        h = splitmix64(h ^ static_cast<std::uint32_t>(p[i]));
++    }
++    return h ? h : 1ULL;
++}
++
++class CrossRequestSpecMemory {
++public:
++    static CrossRequestSpecMemory& instance() {
++        static CrossRequestSpecMemory inst;
++        return inst;
++    }
++
++    [[nodiscard]] bool enabled() const noexcept { return enabled_; }
++
++    void record_span(std::span<const TokenId> ctx, std::size_t start_pos, std::size_t end_pos) {
++        if (!enabled_ || end_pos <= start_pos) return;
++        const std::size_t n = ctx.size();
++        if (n < 5) return;
++        acquire();
++        // Record (4-gram -> next up to 8) and (8-gram -> next up to 8) ending at anchor pos-1
++        // where at least 1 continuation token exists at pos..min(n, pos+8).
++        const std::size_t lo = std::max<std::size_t>(start_pos, 4u);
++        const std::size_t hi = std::min<std::size_t>(end_pos, n);
++        for (std::size_t pos = lo; pos < hi; ++pos) {
++            const std::size_t avail = std::min<std::size_t>(8u, n - pos);
++            if (avail == 0) continue;
++            // 4-gram key: ctx[pos-4 .. pos-1] -> ctx[pos .. pos+avail-1]
++            insert_locked(spec_ngram_hash(ctx.data() + pos - 4, 4, 0xA5A5A5A5ULL),
++                          ctx.data() + pos, avail, 1);
++            // 8-gram key: ctx[pos-8 .. pos-1] -> ctx[pos .. pos+avail-1]
++            if (pos >= 8) {
++                insert_locked(spec_ngram_hash(ctx.data() + pos - 8, 8, 0x5A5A5A5AULL),
++                              ctx.data() + pos, avail, 0);
++            }
++        }
++        release();
++    }
++
++    // Returns {count_written, window_index (0=8-gram, 1=4-gram), match_strength}
++    std::tuple<std::uint32_t, int, std::size_t> query(std::span<const TokenId> ctx,
++                                                      std::span<TokenId> out) {
++        if (!enabled_ || out.empty() || ctx.size() < 4) return {0u, -1, 0u};
++        const std::size_t n = ctx.size();
++        acquire();
++        // Prefer 8-gram match (high precision even on hits >= 1)
++        if (n >= 8) {
++            const std::uint64_t h8 = spec_ngram_hash(ctx.data() + n - 8, 8, 0x5A5A5A5AULL);
++            const SpecMemSlot& s   = slots_[h8 & kSpecMemMask];
++            if (s.tag == h8 && s.win == 0 && s.len > 0 && s.hits >= 1) {
++                const std::uint32_t k = static_cast<std::uint32_t>(std::min<std::size_t>(out.size(), s.len));
++                for (std::uint32_t i = 0; i < k; ++i) out[i] = s.next[i];
++                const std::size_t strength = 8u + std::min<std::size_t>(s.hits * 2u, 24u);
++                release();
++                return {k, 0, strength};
++            }
++        }
++        // Fallback to 4-gram match (require hits >= 2 to avoid noisy one-off prose collisions)
++        {
++            const std::uint64_t h4 = spec_ngram_hash(ctx.data() + n - 4, 4, 0xA5A5A5A5ULL);
++            const SpecMemSlot& s   = slots_[h4 & kSpecMemMask];
++            if (s.tag == h4 && s.win == 1 && s.len >= 2 && s.hits >= 2) {
++                const std::uint32_t k = static_cast<std::uint32_t>(std::min<std::size_t>(out.size(), s.len));
++                for (std::uint32_t i = 0; i < k; ++i) out[i] = s.next[i];
++                const std::size_t strength = 4u + std::min<std::size_t>(s.hits, 12u);
++                release();
++                return {k, 1, strength};
++            }
++        }
++        release();
++        return {0u, -1, 0u};
++    }
++
++private:
++    CrossRequestSpecMemory() {
++        const char* env = std::getenv("CHONK_SPEC_MEM");
++        enabled_        = (env == nullptr || env[0] == '\0') ? true : (std::atoi(env) != 0);
++        if (!enabled_) return;
++        slots_.resize(kSpecMemSlots);
++        const char* path = std::getenv("CHONK_SPEC_MEM_PATH");
++        if (path != nullptr && path[0] != '\0') {
++            persist_path_ = path;
++            load_file();
++        }
++    }
++
++    ~CrossRequestSpecMemory() {
++        if (enabled_ && !persist_path_.empty() && dirty_) {
++            save_file();
++        }
++    }
++
++    void acquire() noexcept {
++        while (lock_.test_and_set(std::memory_order_acquire)) {}
++    }
++    void release() noexcept { lock_.clear(std::memory_order_release); }
++
++    void insert_locked(std::uint64_t h, const TokenId* next_toks, std::size_t avail,
++                       std::uint8_t win) noexcept {
++        SpecMemSlot& s = slots_[h & kSpecMemMask];
++        if (s.tag == h && s.win == win) {
++            // Check if prefix agrees with stored continuation -> boost confidence!
++            const std::size_t cmp = std::min<std::size_t>(avail, s.len);
++            bool same = (cmp > 0);
++            for (std::size_t i = 0; i < cmp; ++i) {
++                if (s.next[i] != next_toks[i]) { same = false; break; }
++            }
++            if (same) {
++                if (s.hits < 65535u) ++s.hits;
++                if (avail > s.len) {
++                    for (std::size_t i = s.len; i < avail; ++i) s.next[i] = next_toks[i];
++                    s.len = static_cast<std::uint8_t>(avail);
++                }
++                dirty_ = true;
++                return;
++            }
++            // Disagreed continuation: decay hits or overwrite if weak
++            if (s.hits > 2u) {
++                s.hits = static_cast<std::uint16_t>(s.hits / 2u);
++                return;
++            }
++        }
++        s.tag  = h;
++        s.hits = 1u;
++        s.len  = static_cast<std::uint8_t>(avail);
++        s.win  = win;
++        for (std::size_t i = 0; i < avail; ++i) s.next[i] = next_toks[i];
++        dirty_ = true;
++    }
++
++    void load_file() {
++        std::ifstream f(persist_path_, std::ios::binary);
++        if (!f) return;
++        std::uint32_t hdr[2]{};
++        f.read(reinterpret_cast<char*>(hdr), sizeof(hdr));
++        if (!f || hdr[0] != kSpecMemMagic || hdr[1] != static_cast<std::uint32_t>(kSpecMemSlots)) {
++            return;
++        }
++        f.read(reinterpret_cast<char*>(slots_.data()),
++               static_cast<std::streamsize>(slots_.size() * sizeof(SpecMemSlot)));
++    }
++
++    void save_file() {
++        const std::string tmp = persist_path_ + ".tmp";
++        std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
++        if (!f) return;
++        const std::uint32_t hdr[2] = {kSpecMemMagic, static_cast<std::uint32_t>(kSpecMemSlots)};
++        f.write(reinterpret_cast<const char*>(hdr), sizeof(hdr));
++        f.write(reinterpret_cast<const char*>(slots_.data()),
++                static_cast<std::streamsize>(slots_.size() * sizeof(SpecMemSlot)));
++        f.close();
++        if (f.good()) std::rename(tmp.c_str(), persist_path_.c_str());
++    }
++
++    bool enabled_ = false;
++    bool dirty_   = false;
++    std::string persist_path_;
++    std::atomic_flag lock_ = ATOMIC_FLAG_INIT;
++    std::vector<SpecMemSlot> slots_;
++};
++
+ } // namespace
+ 
+ void PromptLookup::index_until(std::span<const TokenId> context, std::size_t end) {
+@@ -88,7 +278,21 @@ std::uint32_t PromptLookup::propose(std::span<const TokenId> context, std::span<
+     }
+     // Never index the anchor itself, even when the caller rewinds one token.
+     if (length <= kWindows.back() || out.empty()) { return 0; }
++    const std::size_t prev_indexed = previous_.size();
+     index_until(context, length - 1);
++    // Patch 33a: Feed newly committed tokens (plus prompt tail up to 512 toks) into CrossRequestSpecMemory.
++    if (auto& sm = CrossRequestSpecMemory::instance(); sm.enabled() && length >= 6) {
++        const std::size_t added = (length - 1 > prev_indexed) ? (length - 1 - prev_indexed) : 0u;
++        if (added > 0 && added <= 64) {
++            // Decode step: record every newly verified continuation!
++            const std::size_t rec_start = (prev_indexed > 8) ? (prev_indexed - 8) : 4u;
++            sm.record_span(context, rec_start, length - 1);
++        } else if (added > 64) {
++            // Initial prompt prefill: index only the trailing 512 tokens (< 5 us, zero 172K overhead).
++            const std::size_t rec_start = (length > 520) ? (length - 520) : 4u;
++            sm.record_span(context, rec_start, length - 1);
++        }
++    }
+     const auto hashes = length >= kWindows.front() ? suffix_hashes(context.data() + length)
+                                                     : short_hashes(context);
+     for (std::size_t window = 0; window < kWindows.size(); ++window) {
+@@ -120,6 +324,16 @@ std::uint32_t PromptLookup::propose(std::span<const TokenId> context, std::span<
+         proposal_match_  = match;
+         return static_cast<std::uint32_t>(out.size());
+     }
++    // Patch 33a: Fallback to Cross-Request O(1) Speculative Memory (0-ULP target verified!).
++    if (auto& sm = CrossRequestSpecMemory::instance(); sm.enabled()) {
++        auto [k, win, strength] = sm.query(context, out);
++        if (k > 0 && win >= 0) {
++            proposal_.assign(out.begin(), out.begin() + k);
++            proposal_window_ = win;
++            proposal_match_  = strength;
++            return k;
++        }
++    }
+     return 0;
  }
  

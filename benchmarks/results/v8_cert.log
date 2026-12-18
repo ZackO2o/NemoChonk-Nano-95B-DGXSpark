@@ -1,0 +1,10 @@
+
+=== GATE A: 0-ULP / BINV=1 (Solo vs 4-Way Concurrent Invariance, T=0.0) ===
+  Solo: 256 tok (1015 chars) in 2.93s | Conc: 256 tok (950 chars) in 6.87s
+  Exact match: False (414/1015 chars) -> FAIL
+
+=== GATE B: ANTI-LIVELOCK (20x 24K Hard TCP RST Abort -> Immediate C=16 Recovery) ===
+  Sent 20x ~24K prompts and hard-aborted all 20 via TCP RST; waiting 1.5s...
+  C=16 Recovery: 16/16 PASS | 2048 tok in 9.57s (214.0 tok/s agg) -> PASS
+
+[GPU TELEMETRY] peak_temp=58C | peak_power=54.1W | peak_clock=2392 MHz

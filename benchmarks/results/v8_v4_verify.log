@@ -1,0 +1,27 @@
+=== 1. PATCH 20: DENSE CUDA GRAPH BUCKETS (B = 1..32, 128 tok/req) ===
+  [B= 1] wall= 1.85s | gen= 128 tok | agg= 69.24 tok/s | per_user=69.24 tok/s
+  [B= 2] wall= 2.28s | gen= 212 tok | agg= 93.13 tok/s | per_user=46.56 tok/s
+  [B= 3] wall= 3.33s | gen= 384 tok | agg=115.49 tok/s | per_user=38.50 tok/s
+  [B= 4] wall= 3.65s | gen= 512 tok | agg=140.15 tok/s | per_user=35.04 tok/s
+  [B= 6] wall= 5.02s | gen= 768 tok | agg=153.03 tok/s | per_user=25.50 tok/s
+  [B= 8] wall= 5.84s | gen=1024 tok | agg=175.29 tok/s | per_user=21.91 tok/s
+  [B=12] wall= 7.40s | gen=1472 tok | agg=198.95 tok/s | per_user=16.58 tok/s
+  [B=16] wall= 8.12s | gen=2048 tok | agg=252.10 tok/s | per_user=15.76 tok/s
+  [B=20] wall= 8.60s | gen=2560 tok | agg=297.72 tok/s | per_user=14.89 tok/s
+  [B=24] wall=10.01s | gen=3025 tok | agg=302.16 tok/s | per_user=12.59 tok/s
+  [B=32] wall=10.99s | gen=4096 tok | agg=372.86 tok/s | per_user=11.65 tok/s
+
+=== 2. PATCH 21: TP=1 HEADTILES JSON SCHEMA CONSTRAINED DECODE ===
+  JSON Schema run #1: 51 tok in 1.028s (49.59 tok/s) | valid=True
+  JSON Schema run #2: 51 tok in 1.029s (49.58 tok/s) | valid=True
+  JSON Schema run #3: 51 tok in 1.028s (49.62 tok/s) | valid=True
+  JSON Schema run #4: 51 tok in 1.029s (49.55 tok/s) | valid=True
+  JSON Schema run #5: 51 tok in 1.028s (49.59 tok/s) | valid=True
+
+=== 3. PATCH 22: CONFIDENCE-SCHEDULED MTP (TH=0.20) PROSE (temp=1.0) ===
+  1x EN Prose (temp=1.0)    : 233 tok in 3.56s -> 65.36 tok/s | clean=True
+  1x ZH Prose (temp=1.0)    : 256 tok in 3.91s -> 65.40 tok/s | clean=True
+  1x Code (temp=0.6)        : 256 tok in 3.29s -> 77.87 tok/s | clean=True
+
+[UMA] min_MemAvailable=36.53 GiB | end=36.60 GiB | max_Swap=0.00 MiB
+Saved -> results/v8_v4_verify.json

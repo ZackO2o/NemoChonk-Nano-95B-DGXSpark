@@ -1,0 +1,22 @@
+
+================ GATE 3: CACHED == COLD (32K & 128K) ================
+[32K] prompt=26652 tok | cold=5.67s (cached=0) | warm=0.338s (cached=26624) | byte_exact=True key_ok=True -> PASS
+[128K] prompt=106484 tok | cold=24.35s (cached=0) | warm=0.387s (cached=106432) | byte_exact=True key_ok=True -> PASS
+
+================ GATE 4: 5-DEPTH 128K NEEDLE-IN-A-HAYSTACK ================
+[Depth 10%] prompt=106421 tok | elapsed=24.32s (~4375 eff tok/s) | got='SPARK-GB10-KEY-10-5100' -> PASS
+[Depth 30%] prompt=106461 tok | elapsed=24.28s (~4385 eff tok/s) | got='SPARK-GB10-KEY-30-5117' -> PASS
+[Depth 50%] prompt=106495 tok | elapsed=24.38s (~4369 eff tok/s) | got='SPARK-GB10-KEY-50-5134' -> PASS
+[Depth 70%] prompt=106532 tok | elapsed=24.36s (~4374 eff tok/s) | got='SPARK-GB10-KEY-70-5151' -> PASS
+[Depth 90%] prompt=106360 tok | elapsed=24.40s (~4359 eff tok/s) | got='SPARK-GB10-KEY-90-5168' -> PASS
+
+================ GATE 5: CONCURRENCY DECODE SCALING (B=1..32) ================
+[B= 1] wall= 1.75s | total_gen= 128 tok | agg= 73.04 tok/s | per_user=73.04 tok/s
+[B= 4] wall= 3.68s | total_gen= 512 tok | agg=139.09 tok/s | per_user=34.77 tok/s
+[B= 8] wall= 5.96s | total_gen=1024 tok | agg=171.69 tok/s | per_user=21.46 tok/s
+[B=16] wall= 7.77s | total_gen=2048 tok | agg=263.46 tok/s | per_user=16.47 tok/s
+[B=24] wall=10.09s | total_gen=2967 tok | agg=294.14 tok/s | per_user=12.26 tok/s
+[B=32] wall=10.96s | total_gen=4096 tok | agg=373.56 tok/s | per_user=11.67 tok/s
+
+[UMA TELEMETRY] min_MemAvailable=36.60 GiB | end_MemAvailable=36.61 GiB | max_SwapUsed=0.00 MiB -> PASS
+Saved report -> results/v8_exactness.json

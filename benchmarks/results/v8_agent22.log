@@ -1,0 +1,27 @@
+=== NemoChonk-95B 22-Case Agent / Hermes / Cursor / Anthropic Suite ===
+Target: http://127.0.0.1:8100 | Model: mistral-5-nano
+
+  [PASS] 01_oai_tool_call                   (0.51s) | tcs=1 args={'city': 'Tokyo', 'unit': 'celsius'}
+  [PASS] 02_oai_sse_think_tool              (0.86s) | reason=194 args={'city': 'Berlin', 'unit': 'celsius'}
+  [PASS] 03_oai_tool_roundtrip              (0.59s) | reply='The weather in Osaka is currently **sunny**, with a temperature of **23°C (73.4°'
+  [PASS] 04_oai_parallel_tools              (0.54s) | count=2 parsed=[{'city': 'Paris'}, {'city': 'London'}]
+  [PASS] 05_oai_sse_parallel_tools          (0.55s) | sse_count=2 parsed=[{'city': 'Seoul'}, {'city': 'Taipei'}]
+  [PASS] 06_oai_tool_choice_none            (0.38s) | tcs=0 content_len=58
+  [PASS] 07_oai_tool_choice_named           (0.46s) | fn=run_python
+  [PASS] 08_oai_tool_choice_required        (0.47s) | tcs=1
+  [PASS] 09_hermes_array_roles              (0.64s) | reply='The current weather in Zurich is **11°C (11 degrees Celsius)** with **overcast**'
+  [PASS] 10_sse_multiline_html_zh_args      (0.70s) | args_keys=['code', 'note'] code_len=43
+  [PASS] 11_oai_json_object                 (0.45s) | obj={'status': 'ok', 'count': 3}
+  [PASS] 12_oai_json_schema                 (0.38s) | obj={'healthy': True, 'slots': 32}
+  [PASS] 13_reasoning_separation            (0.34s) | rc_len=52 content='391'
+  [PASS] 14_anthropic_tool_use              (0.69s) | blocks=['thinking', 'tool_use']
+  [PASS] 15_anthropic_sse_stream            (0.39s) | events=12
+  [PASS] 16_anthropic_rt_and_none           (2.41s) | rt_ok=True none_tu=0
+  [PASS] 17_vision_plus_tool_call           (0.49s) | args={'city': 'Kyoto'}
+  [PASS] 18_8way_sse_agent_stress           (2.88s) | valid=8/8
+  [PASS] 19_oai_strict_tools_true           (0.40s) | strict_ok args={'city': 'Lisbon'}
+  [PASS] 20_oai_parallel_tools_false        (0.44s) | ptc_false_ok args={'city': 'Helsinki'}
+  [PASS] 21_multiagent_name_dev_store       (0.17s) | reply='OK'
+  [PASS] 22_anthropic_vision_thinking       (0.73s) | blocks=['thinking', 'text'] txt='Red'
+
+Summary: 22/22 PASS
