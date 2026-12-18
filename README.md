@@ -18,6 +18,10 @@ Built as a clean, zero-warning **33-patch optimization stack (`v8 Final`, compil
 
 ## Executive Highlights
 
+<p align="center">
+  <img src="assets/overview-v8.png" alt="NemoChonk-Nano-95B-DGXSpark v8 Performance & Certification Overview" width="100%" />
+</p>
+
 | Capability | Verified Production Metric (v8 Final, Patches 1–33 + CUDA 13.5) | Notes & Verification Gate |
 | :--- | :--- | :--- |
 | **Cold Prefill (Engine `pp8K / 32K / 64K`)** | **`5,190.1`** / **`5,330.3`** / **`5,117.0 tok/s`** | Native Blackwell `kind::mxf4` W4A4 + `CUDA 13.5` + `300–2400 MHz` (`0` extra VRAM) |

@@ -18,6 +18,10 @@
 
 ## 核心亮点指标
 
+<p align="center">
+  <img src="assets/overview-v8-zh.png" alt="NemoChonk-Nano-95B-DGXSpark v8 全景实测数据总览" width="100%" />
+</p>
+
 | 能力维度 | 生产实测数据（v8 Final，Patches 1–33 + CUDA 13.5） | 技术说明与验收门禁 |
 | :--- | :--- | :--- |
 | **引擎冷 Prefill（`pp8K / 32K / 64K`）** | **`5,190.1`** / **`5,330.3`** / **`5,117.0 tok/s`** | 原生 Blackwell `kind::mxf4` W4A4 + `CUDA 13.5` + `300–2400 MHz`（零额外显存） |
