@@ -1,0 +1,116 @@
+{
+  "cached_vs_cold": [
+    {
+      "label": "32K",
+      "prompt_tokens": 26652,
+      "cold_s": 5.965885875979438,
+      "warm_s": 0.3404711220646277,
+      "warm_cached": 26624,
+      "byte_exact": true,
+      "key_ok": true,
+      "pass": true
+    },
+    {
+      "label": "128K",
+      "prompt_tokens": 106484,
+      "cold_s": 25.401503461995162,
+      "warm_s": 0.3971490890253335,
+      "warm_cached": 106432,
+      "byte_exact": true,
+      "key_ok": true,
+      "pass": true
+    }
+  ],
+  "niah_128k": [
+    {
+      "depth": 0.1,
+      "prompt_tokens": 106421,
+      "elapsed_s": 25.362817951012403,
+      "expected": "SPARK-GB10-KEY-10-5100",
+      "got": "SPARK-GB10-KEY-10-5100",
+      "pass": true
+    },
+    {
+      "depth": 0.3,
+      "prompt_tokens": 106461,
+      "elapsed_s": 25.363161952001974,
+      "expected": "SPARK-GB10-KEY-30-5117",
+      "got": "SPARK-GB10-KEY-30-5117",
+      "pass": true
+    },
+    {
+      "depth": 0.5,
+      "prompt_tokens": 106495,
+      "elapsed_s": 25.434487723978236,
+      "expected": "SPARK-GB10-KEY-50-5134",
+      "got": "SPARK-GB10-KEY-50-5134",
+      "pass": true
+    },
+    {
+      "depth": 0.7,
+      "prompt_tokens": 106532,
+      "elapsed_s": 25.431062318966724,
+      "expected": "SPARK-GB10-KEY-70-5151",
+      "got": "SPARK-GB10-KEY-70-5151",
+      "pass": true
+    },
+    {
+      "depth": 0.9,
+      "prompt_tokens": 106360,
+      "elapsed_s": 25.423910823999904,
+      "expected": "SPARK-GB10-KEY-90-5168",
+      "got": "SPARK-GB10-KEY-90-5168",
+      "pass": true
+    }
+  ],
+  "concurrency_scaling": [
+    {
+      "batch": 1,
+      "wall_s": 1.773210748913698,
+      "total_gen": 128,
+      "agg_tps": 72.18544105849527,
+      "per_user_tps": 72.18544105849527
+    },
+    {
+      "batch": 4,
+      "wall_s": 3.791643164004199,
+      "total_gen": 512,
+      "agg_tps": 135.03380404059376,
+      "per_user_tps": 33.75845101014844
+    },
+    {
+      "batch": 8,
+      "wall_s": 5.841971057932824,
+      "total_gen": 1024,
+      "agg_tps": 175.28330589887267,
+      "per_user_tps": 21.910413237359084
+    },
+    {
+      "batch": 16,
+      "wall_s": 7.9494360339595005,
+      "total_gen": 2048,
+      "agg_tps": 257.6283388219077,
+      "per_user_tps": 16.10177117636923
+    },
+    {
+      "batch": 24,
+      "wall_s": 10.028262597043067,
+      "total_gen": 3072,
+      "agg_tps": 306.33421993813863,
+      "per_user_tps": 12.763925830755776
+    },
+    {
+      "batch": 32,
+      "wall_s": 11.23152124590706,
+      "total_gen": 4096,
+      "agg_tps": 364.6879091728242,
+      "per_user_tps": 11.396497161650757
+    }
+  ],
+  "uma_telemetry": {
+    "min_mem_available_gb": 36.92,
+    "end_mem_available_gb": 36.96,
+    "max_swap_used_mb": 0.0,
+    "swap_zero_pass": true
+  }
+}
