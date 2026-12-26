@@ -6106,3 +6106,62 @@ index 72264a3..ba25c70 100644
      return 0;
  }
  
+diff --git a/src/text/tool_call_parser.cpp b/src/text/tool_call_parser.cpp
+index fa18b78..84660c9 100644
+--- a/src/text/tool_call_parser.cpp
++++ b/src/text/tool_call_parser.cpp
+@@ -31,12 +31,22 @@ std::string_view trim_ascii_ws(std::string_view sv) noexcept {
+     return sv;
+ }
+ 
+-bool is_declared_tool(const ToolCallOutputContract& contract, std::string_view name) noexcept {
+-    if (!contract.enforce_declared_names) return true;
++// Returns the declared tool name matching `name`, or an empty view when undeclared.
++// Tolerates a leading-underscore difference: agent harnesses such as omp declare
++// tools as `_read` / `_edit` while the model sometimes emits the bare `read` / `edit`.
++std::string_view match_declared_tool(const ToolCallOutputContract& contract,
++                                     std::string_view name) noexcept {
+     for (const auto& t : contract.tools) {
+-        if (t.name == name) return true;
++        if (t.name == name) return t.name;
+     }
+-    return false;
++    std::string_view bare = name;
++    if (!bare.empty() && bare.front() == '_') bare.remove_prefix(1);
++    for (const auto& t : contract.tools) {
++        std::string_view declared = t.name;
++        if (!declared.empty() && declared.front() == '_') declared.remove_prefix(1);
++        if (declared == bare) return t.name;
++    }
++    return {};
+ }
+ 
+ // Scans a balanced JSON object/value starting at `pos` in `text`, returning the end offset (or npos).
+@@ -142,10 +152,14 @@ ParsedToolCallOutput parse_mistral_tool_call_output(const std::string& text,
+             out.content                     = text;
+             return out;
+         }
+-        if (!is_declared_tool(contract, name)) {
+-            out.diagnostics.fallback_reason = ToolCallParseFallbackReason::UndeclaredTool;
+-            out.content                     = text;
+-            return out;
++        std::string_view declared_name = name;
++        if (contract.enforce_declared_names) {
++            declared_name = match_declared_tool(contract, name);
++            if (declared_name.empty()) {
++                out.diagnostics.fallback_reason = ToolCallParseFallbackReason::UndeclaredTool;
++                out.content                     = text;
++                return out;
++            }
+         }
+ 
+         pos = args_pos + kArgsMarker.size();
+@@ -165,7 +179,7 @@ ParsedToolCallOutput parse_mistral_tool_call_output(const std::string& text,
+                 return out;
+             }
+             calls.push_back(GeneratedToolCall{
+-                .name           = std::string(name),
++                .name           = std::string(declared_name),
+                 .arguments_json = parsed.dump(),
+             });
+         } catch (...) {
